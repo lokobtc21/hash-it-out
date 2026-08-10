@@ -1,0 +1,20 @@
+name = "hash-it-out-api"
+main = "src/index.ts"
+compatibility_date = "2026-08-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "hash-it-out"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+# Resolution engine — runs every minute. Tighten/loosen based on how
+# tolerant your pools are of resolution latency vs. cost.
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+PRICE_API_BASE_URL = "https://api.coingecko.com/api/v3"
+# Set X_CLIENT_ID / X_CLIENT_SECRET / SESSION_SECRET as secrets, not plaintext vars:
+#   wrangler secret put X_CLIENT_ID
+#   wrangler secret put X_CLIENT_SECRET
+#   wrangler secret put SESSION_SECRET   # any long random string, e.g. `openssl rand -hex 32`
