@@ -82,16 +82,35 @@ export function Login({ onLoggedIn }: { onLoggedIn: () => void }) {
           {status === "working" ? "Waiting for signature…" : "Log in with Nostr"}
         </button>
       ) : (
-        <div className="text-sm text-ink-secondary max-w-xs space-y-2">
-          <p>You'll need a Nostr signer extension to log in — it's free and takes a minute.</p>
-          <a
-            href="https://getalby.com"
-            target="_blank"
-            rel="noreferrer"
-            className="text-accent underline"
-          >
-            Get Alby (recommended)
-          </a>
+        <div className="text-sm text-ink-secondary max-w-xs space-y-3">
+          <p>You'll need a Nostr signer extension to log in — it's free and takes a minute. Pick whichever you like:</p>
+          <div className="flex flex-col gap-2">
+            <a
+              href="https://getalby.com"
+              target="_blank"
+              rel="noreferrer"
+              className="text-accent underline"
+            >
+              Alby (Chrome & Firefox)
+            </a>
+            <a
+              href="https://github.com/fiatjaf/nos2x"
+              target="_blank"
+              rel="noreferrer"
+              className="text-accent underline"
+            >
+              nos2x (Chrome)
+            </a>
+            <a
+              href="https://github.com/diegogurpegui/nos2x-fox"
+              target="_blank"
+              rel="noreferrer"
+              className="text-accent underline"
+            >
+              nos2x-fox (Firefox)
+            </a>
+          </div>
+          <p className="text-xs">After installing, refresh this page.</p>
         </div>
       )}
 
