@@ -1,3 +1,4 @@
+import { apiFetch } from "../lib/api";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -8,8 +9,8 @@ export function Groups() {
   const [discover, setDiscover] = useState<Group[]>([]);
 
   useEffect(() => {
-    fetch("/groups/mine").then((r) => r.json()).then((d) => setMine(d.groups ?? []));
-    fetch("/groups").then((r) => r.json()).then((d) => setDiscover(d.groups ?? []));
+    apiFetch("/groups/mine").then((r) => r.json()).then((d) => setMine(d.groups ?? []));
+    apiFetch("/groups").then((r) => r.json()).then((d) => setDiscover(d.groups ?? []));
   }, []);
 
   return (

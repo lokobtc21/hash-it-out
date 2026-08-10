@@ -1,3 +1,4 @@
+import { apiFetch } from "../lib/api";
 import { useState } from "react";
 import { BitcoinMark } from "../components/BitcoinMark";
 
@@ -32,7 +33,7 @@ export function Login({ onLoggedIn }: { onLoggedIn: () => void }) {
     setStatus("working");
     setError(null);
     try {
-      const challengeRes = await fetch("/auth/nostr/challenge", { method: "POST" });
+      const challengeRes = await apiFetch("/auth/nostr/challenge", { method: "POST" });
       const { challenge } = await challengeRes.json<{ challenge: string }>();
 
       const signedEvent = await window.nostr!.signEvent({
@@ -46,7 +47,7 @@ export function Login({ onLoggedIn }: { onLoggedIn: () => void }) {
         content: "",
       });
 
-      const verifyRes = await fetch("/auth/nostr/verify", {
+      const verifyRes = await apiFetch("/auth/nostr/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(signedEvent),

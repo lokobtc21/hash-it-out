@@ -1,3 +1,4 @@
+import { apiFetch } from "../lib/api";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { BitcoinMark } from "../components/BitcoinMark";
@@ -27,7 +28,7 @@ export function Onboarding() {
       navigate("/"); // skip is fine — they keep the placeholder handle, can change it later in Profile
       return;
     }
-    const res = await fetch("/users/me", {
+    const res = await apiFetch("/users/me", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ handle: handle.trim() }),

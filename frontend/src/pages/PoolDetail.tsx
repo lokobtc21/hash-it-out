@@ -1,3 +1,4 @@
+import { apiFetch } from "../lib/api";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 
@@ -13,7 +14,7 @@ export function PoolDetail() {
   const [amount, setAmount] = useState(10);
 
   async function load() {
-    const res = await fetch(`/pools/${id}`);
+    const res = await apiFetch(`/pools/${id}`);
     const data = await res.json();
     setPool(data.pool);
     setOptions(data.options ?? []);
@@ -26,7 +27,7 @@ export function PoolDetail() {
 
   async function placeBet() {
     if (!selected) return;
-    await fetch(`/pools/${id}/wagers`, {
+    await apiFetch(`/pools/${id}/wagers`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ option_id: selected, amount }),

@@ -1,3 +1,4 @@
+import { apiFetch } from "../lib/api";
 import { useEffect, useState } from "react";
 
 type StatusResponse = {
@@ -18,7 +19,7 @@ export function useStatus() {
 
     async function poll() {
       try {
-        const res = await fetch("/status");
+        const res = await apiFetch("/status");
         const data: StatusResponse = await res.json();
         if (!cancelled) setStatus(data);
       } catch {

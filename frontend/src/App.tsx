@@ -1,3 +1,4 @@
+import { apiFetch } from "./lib/api";
 import { useEffect, useState } from "react";
 import { Routes, Route, useLocation, useNavigate } from "react-router-dom";
 import { TopBar } from "./components/TopBar";
@@ -20,7 +21,7 @@ export default function App() {
 
   async function checkAuth() {
     try {
-      const res = await fetch("/users/me");
+      const res = await apiFetch("/users/me");
       setAuthState(res.ok ? "loggedIn" : "loggedOut");
     } catch {
       setAuthState("loggedOut");

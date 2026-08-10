@@ -1,3 +1,4 @@
+import { apiFetch } from "../lib/api";
 import { useEffect, useState } from "react";
 import { PoolCard, Pool } from "../components/PoolCard";
 
@@ -8,7 +9,7 @@ export function Home() {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("Trending");
 
   useEffect(() => {
-    fetch("/pools?scope=global")
+    apiFetch("/pools?scope=global")
       .then((r) => r.json())
       .then((d) => setPools(d.pools ?? []));
   }, []);

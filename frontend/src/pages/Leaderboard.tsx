@@ -1,3 +1,4 @@
+import { apiFetch } from "../lib/api";
 import { useEffect, useState } from "react";
 
 type Entry = {
@@ -14,14 +15,14 @@ export function Leaderboard() {
   const [seasonId, setSeasonId] = useState<string | null>(null); // null = all-time
 
   useEffect(() => {
-    fetch("/leaderboard/seasons")
+    apiFetch("/leaderboard/seasons")
       .then((r) => r.json())
       .then((d) => setSeasons(d.seasons ?? []));
   }, []);
 
   useEffect(() => {
     const url = seasonId ? `/leaderboard?season_id=${seasonId}` : "/leaderboard";
-    fetch(url)
+    apiFetch(url)
       .then((r) => r.json())
       .then((d) => setEntries(d.leaderboard ?? []));
   }, [seasonId]);

@@ -1,3 +1,4 @@
+import { apiFetch } from "../lib/api";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { PoolCard, Pool } from "../components/PoolCard";
@@ -14,9 +15,9 @@ export function GroupDetail() {
 
   async function load() {
     const [infoRes, poolsRes, lbRes] = await Promise.all([
-      fetch(`/groups/${id}`).then((r) => r.json()),
-      fetch(`/pools?scope=group&group_id=${id}`).then((r) => r.json()),
-      fetch(`/groups/${id}/leaderboard`).then((r) => r.json()),
+      apiFetch(`/groups/${id}`).then((r) => r.json()),
+      apiFetch(`/pools?scope=group&group_id=${id}`).then((r) => r.json()),
+      apiFetch(`/groups/${id}/leaderboard`).then((r) => r.json()),
     ]);
     setInfo(infoRes);
     setPools(poolsRes.pools ?? []);
@@ -28,7 +29,7 @@ export function GroupDetail() {
   }, [id]);
 
   async function join() {
-    await fetch(`/groups/${id}/join`, { method: "POST" });
+    await apiFetch(`/groups/${id}/join`, { method: "POST" });
     load();
   }
 

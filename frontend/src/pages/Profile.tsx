@@ -1,3 +1,4 @@
+import { apiFetch } from "../lib/api";
 import { useEffect, useState } from "react";
 
 type Bet = {
@@ -19,7 +20,7 @@ export function Profile() {
   const [me, setMe] = useState<Me | null>(null);
 
   useEffect(() => {
-    fetch("/users/me")
+    apiFetch("/users/me")
       .then((r) => r.json())
       .then(setMe)
       .catch(() => setMe(null));

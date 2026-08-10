@@ -1,3 +1,4 @@
+import { apiFetch } from "../lib/api";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -50,7 +51,7 @@ export function Create() {
         })),
     };
 
-    const res = await fetch("/pools", {
+    const res = await apiFetch("/pools", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
