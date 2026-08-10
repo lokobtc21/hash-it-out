@@ -1,4 +1,4 @@
-name = "hash-it-out-api"
+name = "hash-it-out"
 main = "src/index.ts"
 compatibility_date = "2026-08-01"
 
