@@ -13,10 +13,8 @@ Credits-only scope, per the framework doc. Real-sats P2P/escrow is deliberately 
 ```bash
 # Backend
 npm install
-wrangler d1 create hash-it-out          # then paste the returned database_id into wrangler.toml
+wrangler d1 create hash-it-out        # then paste the returned database_id into wrangler.toml
 npm run db:init                       # loads schema.sql
-wrangler secret put X_CLIENT_ID
-wrangler secret put X_CLIENT_SECRET
 wrangler secret put SESSION_SECRET    # any long random string, e.g. `openssl rand -hex 32`
 npm run dev                           # local dev server on :8787
 
@@ -25,6 +23,12 @@ cd frontend
 npm install
 npm run dev                           # local dev server on :5173, proxies API calls to :8787
 ```
+
+**No third-party login credentials needed** — login runs on Nostr (see below), which is a decentralized protocol, not a company's API. Nothing to sign up for, nothing that can ever start charging you.
+
+**Anyone testing login locally needs a Nostr signer extension** in their browser — [Alby](https://getalby.com) is the easiest one to start with. It holds their Nostr key and signs the login request; the app never sees the private key itself.
+
+**If you already ran the old schema.sql** (from before this switched away from X login): the `users` table structure changed (`x_id` → `nostr_pubkey`), and there's a new `auth_challenges` table. Drop and recreate the database, or manually apply those two changes, before continuing.
 
 You'll also need to seed at least one row into `seasons` before the season leaderboard toggle shows anything:
 
@@ -58,8 +62,8 @@ These were open items in planning — reasonable starting numbers, change freely
 
 - Schema for every entity in the framework doc, including bucket ranges (`range_min`/`range_max`) and true-outcome marking (`represents_true`) needed for date/price pool resolution
 - Credit ledger with atomic, race-safe balance updates, plus a compensating reversal if the ledger write fails after a successful debit (see comments in `src/lib/ledger.ts` — this file matters most for security)
-- X OAuth login flow with S256 PKCE, signup grant, daily login bonus + streak bonuses
-- Signed, tamper-proof session tokens (HMAC-SHA256 over a server secret, dependency-free) — replaces the earlier raw-user-id-in-a-cookie approach
+- Nostr login: challenge/response handshake verified with a real BIP340 schnorr signature check (`@noble/curves`), replay-proof (single-use nonce + timestamp window), signup grant, daily login bonus + streak bonuses
+- Signed, tamper-proof session tokens (HMAC-SHA256 over a server secret, dependency-free)
 - Pari-mutuel pool creation, wagering, and settlement — **including** date-triggered price-bucket pools ("BTC price on 8/11/2028"), price-threshold pools ("will BTC hit $150k, whenever it happens"), and block-height pools, all resolving off an explicit winning-option determination rather than ever guessing
 - Mining-pool market: dynamic odds from real hit-rate data, locked-multiplier wagers, auto-advancing rounds
 - Groups: create, join, group leaderboard (all-time and season-scoped)

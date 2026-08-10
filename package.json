@@ -9,7 +9,8 @@
     "db:init:local": "wrangler d1 execute hash-it-out --local --file=./schema.sql"
   },
   "dependencies": {
-    "hono": "^4.6.0"
+    "hono": "^4.6.0",
+    "@noble/curves": "^1.6.0"
   },
   "devDependencies": {
     "wrangler": "^3.90.0",

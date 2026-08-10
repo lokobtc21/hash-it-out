@@ -1,7 +1,5 @@
 export type Env = {
   DB: D1Database;
-  X_CLIENT_ID: string;
-  X_CLIENT_SECRET: string;
   SESSION_SECRET: string;
   PRICE_API_BASE_URL: string; // e.g. https://api.coingecko.com/api/v3
 };

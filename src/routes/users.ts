@@ -44,3 +44,26 @@ users.get("/me", async (c) => {
 
   return c.json({ user, activeBets, history, winRate });
 });
+
+// PATCH /users/me — Body: { handle?, avatar_url? }
+users.patch("/me", async (c) => {
+  const userId = await requireUserId(c);
+  if (!userId) return c.json({ error: "unauthorized" }, 401);
+
+  const { handle, avatar_url } = await c.req.json<{ handle?: string; avatar_url?: string }>();
+  if (handle !== undefined && !handle.trim()) {
+    return c.json({ error: "handle can't be empty" }, 400);
+  }
+
+  const db = c.env.DB;
+  if (handle !== undefined) {
+    const taken = await first(db, `SELECT id FROM users WHERE handle = ? AND id != ?`, handle.trim(), userId);
+    if (taken) return c.json({ error: "handle already taken" }, 409);
+    await db.prepare(`UPDATE users SET handle = ? WHERE id = ?`).bind(handle.trim(), userId).run();
+  }
+  if (avatar_url !== undefined) {
+    await db.prepare(`UPDATE users SET avatar_url = ? WHERE id = ?`).bind(avatar_url, userId).run();
+  }
+
+  return c.json({ ok: true });
+});

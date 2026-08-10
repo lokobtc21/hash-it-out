@@ -4,8 +4,8 @@
 
 CREATE TABLE users (
   id TEXT PRIMARY KEY,               -- internal uuid
-  x_id TEXT UNIQUE NOT NULL,         -- X (Twitter) user id
-  handle TEXT NOT NULL,
+  nostr_pubkey TEXT UNIQUE NOT NULL, -- hex-encoded Nostr public key, this is the identity
+  handle TEXT NOT NULL,              -- user-chosen display name, set on first login
   avatar_url TEXT,
   credit_balance INTEGER NOT NULL DEFAULT 0,
   reputation_score INTEGER NOT NULL DEFAULT 0,
@@ -13,6 +13,15 @@ CREATE TABLE users (
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   last_login_at TEXT,
   login_streak_days INTEGER NOT NULL DEFAULT 0
+);
+
+-- Short-lived, single-use nonces for the Nostr login handshake. A row is
+-- created when a client asks to log in, and consumed (used=1) the moment
+-- it's redeemed — prevents a signed login event ever being replayed.
+CREATE TABLE auth_challenges (
+  id TEXT PRIMARY KEY,               -- the nonce itself
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  used INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE groups (
@@ -120,7 +129,8 @@ CREATE TABLE comments (
 CREATE TABLE invites (
   id TEXT PRIMARY KEY,
   pool_id TEXT NOT NULL REFERENCES pools(id),
-  invited_x_id TEXT NOT NULL,
+  invited_pubkey TEXT NOT NULL,      -- Nostr pubkey of the invitee; resolves to a user
+                                      -- once/if that pubkey logs in and creates an account
   status TEXT NOT NULL DEFAULT 'pending', -- 'pending' | 'accepted' | 'declined'
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );

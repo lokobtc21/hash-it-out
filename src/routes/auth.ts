@@ -1,100 +1,81 @@
 import { Hono } from "hono";
-import { getCookie, setCookie } from "hono/cookie";
+import { setCookie } from "hono/cookie";
 import { Env, newId, first } from "../lib/db";
-import { credit, awardFirstTimeAction } from "../lib/ledger";
+import { credit } from "../lib/ledger";
 import { createSessionToken } from "../lib/session";
+import { verifyNostrEvent, NostrEvent } from "../lib/nostr";
 import { CONFIG } from "../lib/config";
 
 export const auth = new Hono<{ Bindings: Env }>();
 
-const X_AUTHORIZE_URL = "https://twitter.com/i/oauth2/authorize";
-const X_TOKEN_URL = "https://api.twitter.com/2/oauth2/token";
-const X_ME_URL = "https://api.twitter.com/2/users/me?user.fields=profile_image_url";
+const CHALLENGE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+const NOSTR_AUTH_KIND = 27235; // NIP-98 HTTP Auth
 
-// Step 1: redirect the user to X to authorize.
-async function sha256Base64Url(input: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
-  let binary = "";
-  for (const byte of new Uint8Array(digest)) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-auth.get("/login", async (c) => {
-  const state = crypto.randomUUID();
-  const codeVerifier = crypto.randomUUID() + crypto.randomUUID();
-  const codeChallenge = await sha256Base64Url(codeVerifier);
-
-  setCookie(c, "oauth_state", state, { httpOnly: true, secure: true, maxAge: 600 });
-  setCookie(c, "oauth_verifier", codeVerifier, { httpOnly: true, secure: true, maxAge: 600 });
-
-  const params = new URLSearchParams({
-    response_type: "code",
-    client_id: c.env.X_CLIENT_ID,
-    redirect_uri: `${new URL(c.req.url).origin}/auth/callback`,
-    scope: "users.read tweet.read",
-    state,
-    code_challenge: codeChallenge,
-    code_challenge_method: "S256",
-  });
-
-  return c.redirect(`${X_AUTHORIZE_URL}?${params.toString()}`);
+// Step 1: client asks for a one-time nonce to sign.
+auth.post("/nostr/challenge", async (c) => {
+  const id = newId();
+  await c.env.DB.prepare(`INSERT INTO auth_challenges (id) VALUES (?)`).bind(id).run();
+  return c.json({ challenge: id });
 });
 
-// Step 2: X redirects back here with a code.
-auth.get("/callback", async (c) => {
-  const url = new URL(c.req.url);
-  const code = url.searchParams.get("code");
-  const state = url.searchParams.get("state");
-  const savedState = getCookie(c, "oauth_state");
-  const verifier = getCookie(c, "oauth_verifier");
+// Step 2: client posts back a Nostr event (kind 27235) signed by their
+// extension, containing our challenge in a "challenge" tag. We verify the
+// signature, confirm the nonce is real/unused/fresh, then log them in.
+auth.post("/nostr/verify", async (c) => {
+  const event = await c.req.json<NostrEvent>();
+  const db = c.env.DB;
 
-  if (!code || !state || state !== savedState || !verifier) {
-    return c.json({ error: "invalid oauth state" }, 400);
+  if (event.kind !== NOSTR_AUTH_KIND) {
+    return c.json({ error: "unexpected event kind" }, 400);
   }
 
-  // Exchange code for token. X's API is metered per-request as of Feb
-  // 2026 (see planning notes) — this is the one call that happens on
-  // every login, so it's the one to watch cost on as usage grows.
-  const tokenRes = await fetch(X_TOKEN_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "authorization_code",
-      code,
-      redirect_uri: `${url.origin}/auth/callback`,
-      code_verifier: verifier,
-      client_id: c.env.X_CLIENT_ID,
-    }),
-  });
-  if (!tokenRes.ok) return c.json({ error: "token exchange failed" }, 502);
-  const { access_token } = await tokenRes.json<{ access_token: string }>();
+  // created_at must be recent — limits how long a captured signed event
+  // could ever be replayed, even before we check the nonce below.
+  const ageSeconds = Math.abs(Date.now() / 1000 - event.created_at);
+  if (ageSeconds > 300) {
+    return c.json({ error: "event timestamp too old or in the future" }, 400);
+  }
 
-  const meRes = await fetch(X_ME_URL, {
-    headers: { Authorization: `Bearer ${access_token}` },
-  });
-  if (!meRes.ok) return c.json({ error: "failed to fetch X profile" }, 502);
-  const me = await meRes.json<{
-    data: { id: string; username: string; profile_image_url?: string };
-  }>();
+  const challengeTag = event.tags.find((t) => t[0] === "challenge")?.[1];
+  if (!challengeTag) return c.json({ error: "missing challenge tag" }, 400);
 
-  const db = c.env.DB;
-  let user = await first<{ id: string }>(
+  const challenge = await first<{ id: string; created_at: string; used: number }>(
     db,
-    `SELECT id FROM users WHERE x_id = ?`,
-    me.data.id
+    `SELECT id, created_at, used FROM auth_challenges WHERE id = ?`,
+    challengeTag
+  );
+  if (!challenge || challenge.used) {
+    return c.json({ error: "invalid or already-used challenge" }, 400);
+  }
+  const issuedAt = new Date(challenge.created_at + "Z").getTime();
+  if (Date.now() - issuedAt > CHALLENGE_TTL_MS) {
+    return c.json({ error: "challenge expired — try again" }, 400);
+  }
+
+  const valid = await verifyNostrEvent(event);
+  if (!valid) return c.json({ error: "invalid signature" }, 401);
+
+  // Consume the nonce immediately so this exact signed event can never be
+  // replayed, even if someone captured it in transit.
+  await db.prepare(`UPDATE auth_challenges SET used = 1 WHERE id = ?`).bind(challengeTag).run();
+
+  const pubkey = event.pubkey.toLowerCase();
+  let user = await first<{ id: string; handle: string }>(
+    db,
+    `SELECT id, handle FROM users WHERE nostr_pubkey = ?`,
+    pubkey
   );
 
   let isNewUser = false;
   if (!user) {
     isNewUser = true;
     const id = newId();
+    const defaultHandle = `user_${pubkey.slice(0, 8)}`; // placeholder until they set a real one
     await db
-      .prepare(
-        `INSERT INTO users (id, x_id, handle, avatar_url) VALUES (?, ?, ?, ?)`
-      )
-      .bind(id, me.data.id, me.data.username, me.data.profile_image_url ?? null)
+      .prepare(`INSERT INTO users (id, nostr_pubkey, handle) VALUES (?, ?, ?)`)
+      .bind(id, pubkey, defaultHandle)
       .run();
-    user = { id };
+    user = { id, handle: defaultHandle };
     await credit(db, id, CONFIG.SIGNUP_GRANT, "signup_grant");
   }
 
@@ -108,7 +89,7 @@ auth.get("/callback", async (c) => {
     maxAge: 60 * 60 * 24 * 30,
   });
 
-  return c.redirect(isNewUser ? "/onboarding" : "/");
+  return c.json({ ok: true, isNewUser, handle: user.handle });
 });
 
 async function applyDailyLoginBonus(db: D1Database, userId: string) {

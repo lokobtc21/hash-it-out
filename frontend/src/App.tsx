@@ -1,6 +1,9 @@
-import { Routes, Route, useLocation } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Routes, Route, useLocation, useNavigate } from "react-router-dom";
 import { TopBar } from "./components/TopBar";
 import { BottomNav } from "./components/BottomNav";
+import { LoadingScreen } from "./components/LoadingScreen";
+import { Login } from "./pages/Login";
 import { Home } from "./pages/Home";
 import { PoolDetail } from "./pages/PoolDetail";
 import { Create } from "./pages/Create";
@@ -12,8 +15,36 @@ import { Onboarding } from "./pages/Onboarding";
 
 export default function App() {
   const location = useLocation();
-  const isOnboarding = location.pathname === "/onboarding";
+  const navigate = useNavigate();
+  const [authState, setAuthState] = useState<"checking" | "loggedOut" | "loggedIn">("checking");
 
+  async function checkAuth() {
+    try {
+      const res = await fetch("/users/me");
+      setAuthState(res.ok ? "loggedIn" : "loggedOut");
+    } catch {
+      setAuthState("loggedOut");
+    }
+  }
+
+  useEffect(() => {
+    checkAuth();
+  }, []);
+
+  if (authState === "checking") return <LoadingScreen />;
+
+  if (authState === "loggedOut") {
+    return (
+      <Login
+        onLoggedIn={() => {
+          setAuthState("loggedIn");
+          navigate("/onboarding");
+        }}
+      />
+    );
+  }
+
+  const isOnboarding = location.pathname === "/onboarding";
   if (isOnboarding) {
     return (
       <Routes>
